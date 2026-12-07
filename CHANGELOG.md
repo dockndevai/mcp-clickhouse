@@ -11,6 +11,8 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - Bumped `@types/node` 26.6.6 → 26.6.11 and `vitest` 5.1.1 → 5.1.2 (patch, within existing ranges).
 - Absorbed 3 open Dependabot PRs (#22 `@hono/node-server`, #23 `hono`, #24 `@types/node`) via the above bumps; no action needed on those PRs.
 - `npm audit` now reports 0 vulnerabilities.
+- Fixed 1 critical advisory via `npm audit fix`: `cross-spawn` bumped past 7.0.0–7.1.0 (GHSA-ghv9-86vm-4v8m, GHSA-m6qr-m48x-3xhh, GHSA-w3gc-668g-rf8f), a transitive dev dependency.
+- No `npm outdated` bumps were available; no open Dependabot PRs. `npm audit` reports 0 vulnerabilities.
 
 ## [0.4.1] - 2026-11-23
 
