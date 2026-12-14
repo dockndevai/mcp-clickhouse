@@ -173,7 +173,31 @@ export class CHClient {
       1000,
     );
   }
+
+  /**
+   * EXPLAIN of an already-validated read statement (the caller classifies and scopes `innerSql`
+   * exactly like it does for `query`, before this is ever called). `indexes`/`actions` are only
+   * meaningful for `PLAN` and are ignored otherwise. Runs through `runReadQuery`, so it keeps
+   * `readonly=1` and the row cap — PLAN/AST/SYNTAX/PIPELINE/ESTIMATE never read table data anyway.
+   */
+  explainQuery(
+    innerSql: string,
+    type: ExplainType,
+    opts: { indexes?: boolean; actions?: boolean },
+    maxRows: number,
+  ): Promise<QueryResult> {
+    const kind = type === "QUERY_TREE" ? "QUERY TREE" : type;
+    const settings: string[] = [];
+    if (type === "PLAN") {
+      if (opts.indexes) settings.push("indexes = 1");
+      if (opts.actions) settings.push("actions = 1");
+    }
+    const settingsClause = settings.length > 0 ? ` ${settings.join(", ")}` : "";
+    return this.runReadQuery(`EXPLAIN ${kind}${settingsClause} ${innerSql}`, maxRows);
+  }
 }
+
+export type ExplainType = "AST" | "SYNTAX" | "PLAN" | "PIPELINE" | "ESTIMATE" | "QUERY_TREE";
 
 function sha(s: string): string {
   return createHash("sha256").update(s).digest("hex").slice(0, 12);
