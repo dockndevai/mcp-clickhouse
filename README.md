@@ -12,6 +12,7 @@ The security model is **statement-aware**: every SQL statement is classified as 
 
 - **Exploration & monitoring** — databases, tables, columns, `SHOW CREATE`, table stats (parts/rows/bytes), running queries, server metrics, cluster topology.
 - **Read queries** — a `query` tool that only accepts read statements, capped at `CLICKHOUSE_MAX_ROWS`.
+- **Query profiling** — `explain_query` (plan, pipeline, AST/syntax, or read estimate) for diagnosing a slow query without running it.
 - **Management** — an `execute` tool for INSERT/CREATE/ALTER (read-write) and DROP/TRUNCATE/DELETE (admin), each gated by classification.
 - **Access modes** — `read-only` → `read-write` → `admin`, layered so a mode never exposes statements above its level.
 - **Security flags** — database allowlist, protected databases, destructive gating, row cap, dry-run, and JSON audit logging (see below).
@@ -34,7 +35,7 @@ Statement classification lives in `src/sql.ts` and is fail-safe: `ALTER … DELE
 
 ## Tools
 
-**Read** (`read-only`+): `list_databases`, `list_tables`, `describe_table`, `show_create_table`, `table_stats`, `running_queries`, `server_metrics`, `cluster_info`, `query`
+**Read** (`read-only`+): `list_databases`, `list_tables`, `describe_table`, `show_create_table`, `table_stats`, `running_queries`, `server_metrics`, `cluster_info`, `query`, `explain_query`
 
 **Write/Admin** (`read-write`+): `execute` — runs a single statement after classifying it; writes need read-write mode, destructive statements need admin mode + `CLICKHOUSE_ALLOW_DELETE`.
 

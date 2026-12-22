@@ -1,7 +1,10 @@
 import { z } from "zod";
+import type { ExplainType } from "../clickhouse/client.js";
 import { classifyStatement, statementScope } from "../sql.js";
 import type { ToolDef } from "./types.js";
 import { jsonResult, textResult } from "./types.js";
+
+const EXPLAIN_TYPES = ["PLAN", "AST", "SYNTAX", "PIPELINE", "ESTIMATE", "QUERY_TREE"] as const;
 
 export const readTools: ToolDef[] = [
   {
@@ -158,6 +161,85 @@ export const readTools: ToolDef[] = [
         defaultDatabase: client.defaultDatabase,
       });
       const result = await client.runReadQuery(sql, policy.maxRows);
+      return jsonResult(result);
+    },
+  },
+  {
+    name: "explain_query",
+    capability: "read",
+    config: {
+      title: "Explain query",
+      description:
+        "Profile a SELECT/read statement without running it: the optimized query plan (PLAN, default), " +
+        "the execution pipeline (PIPELINE), the parsed/rewritten query (AST/SYNTAX/QUERY_TREE), or the " +
+        "parts/rows/marks ClickHouse estimates it would read (ESTIMATE). Pass the statement itself in " +
+        "`sql` — do not include EXPLAIN. Same database scoping as `query`; refuses non-read and multi-statement input.",
+      inputSchema: {
+        sql: z.string().describe("A single read-only SQL statement (e.g. SELECT) to explain — without the EXPLAIN keyword"),
+        type: z
+          .enum(EXPLAIN_TYPES)
+          .optional()
+          .describe(
+            "EXPLAIN kind. PLAN (default): the optimized query plan. PIPELINE: the execution pipeline's steps. " +
+              "AST: the parsed syntax tree. SYNTAX: the query after optimization rewrites. QUERY_TREE: the analyzer's " +
+              "query tree. ESTIMATE: estimated parts/rows/marks to read (no execution).",
+          ),
+        indexes: z
+          .boolean()
+          .optional()
+          .describe("PLAN only: also show which primary-key/skip indexes would be used and how many granules they prune."),
+        actions: z
+          .boolean()
+          .optional()
+          .describe("PLAN only: include each step's detailed actions (expressions, filters) rather than just step names."),
+      },
+    },
+    handler: async (args, { client, policy }) => {
+      const sql = args.sql as string;
+      const classification = classifyStatement(sql);
+      if (classification.keyword === "EXPLAIN") {
+        return {
+          content: [
+            {
+              type: "text" as const,
+              text: "Refused: 'sql' must be the statement to explain, not an EXPLAIN statement itself — pass the inner query and use `type` to pick the EXPLAIN kind.",
+            },
+          ],
+          isError: true,
+        };
+      }
+      if (classification.class !== "read") {
+        return {
+          content: [
+            {
+              type: "text" as const,
+              text: `Refused: '${classification.keyword}' is a ${classification.class} statement, not read-only. 'explain_query' only explains read statements.`,
+            },
+          ],
+          isError: true,
+        };
+      }
+      if (classification.multiStatement) {
+        return {
+          content: [{ type: "text" as const, text: "Refused: multiple statements are not allowed in 'explain_query'." }],
+          isError: true,
+        };
+      }
+      const scope = statementScope(sql, client.defaultDatabase);
+      policy.guard({
+        tool: "explain_query",
+        capability: "read",
+        databases: scope.databases,
+        scopeUnresolved: scope.unresolved,
+        defaultDatabase: client.defaultDatabase,
+      });
+      const type = (args.type as ExplainType | undefined) ?? "PLAN";
+      const result = await client.explainQuery(
+        sql,
+        type,
+        { indexes: args.indexes as boolean | undefined, actions: args.actions as boolean | undefined },
+        policy.maxRows,
+      );
       return jsonResult(result);
     },
   },
